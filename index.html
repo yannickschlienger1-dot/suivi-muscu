@@ -69,6 +69,9 @@ h1{font:700 34px/1.05 var(--cond);margin:4px 0 2px}
 .rest b{font:700 30px/1 var(--cond);font-variant-numeric:tabular-nums}
 .rest button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--bg) 35%,transparent);background:none;color:var(--bg);font:600 15px system-ui,sans-serif;cursor:pointer}
 .rest[hidden]{display:none}
+.grp{font:700 15px/1.2 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:18px 2px 8px}
+.grp:first-child{margin-top:4px}
+.mus{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:4px 0 2px}
 .prog{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;font-size:13px}
 .prog:empty{display:none}
 .pill{padding:3px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
@@ -145,7 +148,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px
   </div>
   <p class="st" id="iost" aria-live="polite"></p>
 </details>
-<p class="st">Version 16</p>
+<p class="st">Version 18</p>
 </div>
 <div id="pgR" class="rec" role="tabpanel" aria-labelledby="tR" hidden>
 <h1>Recettes</h1>
@@ -213,16 +216,16 @@ const fold = (rec, log) => {
   return rec;
 };
 // Totaux d'une séance : charge totale = somme des kg × reps, par exercice et au total
-const tot = log => { const e = {}; let v = 0, r = 0;
-  for (const k in log || {}){ const w = +log[k]?.w || 0, n = +log[k]?.r || 0, i = k.split('-')[0]; e[i] = (e[i]||0) + w*n; v += w*n; r += n; }
-  return {v, r, e}; };
+const tot = log => { const e = {}, er = {}; let v = 0, r = 0;
+  for (const k in log || {}){ const w = +log[k]?.w || 0, n = +log[k]?.r || 0, i = k.split('-')[0]; e[i] = (e[i]||0) + w*n; er[i] = (er[i]||0) + n; v += w*n; r += n; }
+  return {v, r, e, er}; };
 // Historique : un résumé par séance terminée ; la toute première « dernière fois » sert de point de départ
 const addH = (h, log, date, onlyFirst) => { h = Array.isArray(h) ? h : [];
   if (hasData(log) && (!onlyFirst || !h.length)){ const t = tot(log); h.push({d:date, v:t.v, r:t.r}); } return h; };
 // La séance du jour n'entre dans les records qu'une fois terminée (au changement de date) : une faute de frappe corrigée ne reste pas
 const roll = d => d.date === today
-  ? {date:today, t:d.t||0, cur:d.cur||{}, prev:d.prev||{}, names:d.names||{}, types:d.types||{}, rec:fold(d.rec||{}, d.prev), hist:addH(d.hist, d.prev, '', 1)}
-  : {date:today, t:d.t||0, cur:{}, prev: hasData(d.cur) ? d.cur : (d.prev||{}), names:d.names||{}, types:d.types||{}, rec:fold(fold(d.rec||{}, d.prev), d.cur), hist:addH(addH(d.hist, d.prev, '', 1), d.cur, d.date)};
+  ? {date:today, t:d.t||0, cur:d.cur||{}, prev:d.prev||{}, names:d.names||{}, types:d.types||{}, mus:d.mus||{}, rec:fold(d.rec||{}, d.prev), hist:addH(d.hist, d.prev, '', 1)}
+  : {date:today, t:d.t||0, cur:{}, prev: hasData(d.cur) ? d.cur : (d.prev||{}), names:d.names||{}, types:d.types||{}, mus:d.mus||{}, rec:fold(fold(d.rec||{}, d.prev), d.cur), hist:addH(addH(d.hist, d.prev, '', 1), d.cur, d.date)};
 console.assert(roll({date:'2000-01-01', cur:{'0-0':{w:'50'}}}).prev['0-0'].w === '50', 'roll');
 { const r = roll({date:'2000-01-01', prev:{'0-0':{w:'40',r:'8'}}, cur:{'0-0':{w:'60',r:'5'},'0-1':{w:'60',r:'7'},'0-2':{w:'',r:'9'}}}).rec[0];
   console.assert(roll({date:'2000-01-01', prev:{'0-0':{w:'40',r:'8'}}, cur:{'0-0':{w:'50',r:'10'}}}).hist.map(x=>x.v).join() === '320,500', 'hist');
@@ -263,13 +266,35 @@ const summary = (log, i) => {
   return s.join(' · ');
 };
 
+// Suivi par muscle : chaque exercice est rattaché à un des 2 muscles de sa séance (choix de l'utilisateur, sinon le dernier exercice = 2e muscle)
+const MUS = k => P[k].focus.split(', ').map(m => m[0].toUpperCase() + m.slice(1));
+const musOf = (dc, k, i) => MUS(k).includes(dc?.mus?.[i]) ? dc.mus[i] : MUS(k)[i === 4 ? 1 : 0];
+function groups(){
+  const all = P[day].ex.map((_, i) => i);
+  return MUS(day).map(m => ({n:m, ix:all.filter(i => musOf(doc, day, i) === m)})).filter(g => g.ix.length);
+}
+const byMus = (dc, k, log) => { const t = tot(log), o = {};
+  P[k].ex.forEach((_, i) => { const m = musOf(dc, k, i), x = o[m] ||= {v:0, r:0}; x.v += t.e[i]||0; x.r += t.er[i]||0; }); return o; };
+// Historique par muscle, toutes séances confondues : une ligne par séance terminée et par muscle
+const getM = () => { try { const a = JSON.parse(localStorage.getItem('muscu-muscles')); return Array.isArray(a) ? a : []; } catch(e){ return []; } };
+const putM = a => { try { localStorage.setItem('muscu-muscles', JSON.stringify(a)); } catch(e){} };
+function logM(dc, k, log, date){
+  if (!hasData(log)) return;
+  const a = getM().filter(x => !(x.d === date && x.s === k));
+  for (const [m, x] of Object.entries(byMus(dc, k, log))) if (x.v || x.r) a.push({d:date, s:k, m, v:x.v, r:x.r});
+  putM(a.sort((p, q) => p.d < q.d ? -1 : p.d > q.d ? 1 : 0));
+}
+// Séance d'un autre jour jamais clôturée : elle entre dans l'historique par muscle (sans doublon)
+function syncM(k){ const d = getL(k); if (d && d.date && d.date !== today) logM(d, k, d.cur, d.date); }
+if (localStorage.getItem('muscu-muscles') === null) KEYS.forEach(k => { const d = getL(k); if (d) logM(d, k, d.prev, ''); });
+KEYS.forEach(syncM);
 function render(){
   const p = P[day];
-  doc = roll(getL(day) || {});
+  syncM(day); doc = roll(getL(day) || {});
   $('ttl').textContent = p.focus;
   $('sub').textContent = 'Lourds : 6–10 reps, RIR 1–2 · Isolation : 10–15 reps, RIR 0–1';
   $('days').innerHTML = KEYS.map(k => `<button type="button" data-k="${k}" aria-pressed="${k===day}">${P[k].focus.split(', ')[0]}<small>${P[k].focus.split(', ')[1]}</small></button>`).join('');
-  $('list').innerHTML = p.ex.map(([name, reps, rir, opt], i) => {
+  const card = ([name, reps, rir, opt], i) => {
     const g = rng(i);
     const last = summary(doc.prev, i);
     const rows = Array.from({length:SETS}, (_, j) => {
@@ -283,12 +308,14 @@ function render(){
     }).join('');
     return `<section class="ex${opt?' opt':''}">
       <input class="nm" data-i="${i}" value="${esc(doc.names?.[i] || name)}" aria-label="Nom de l'exercice (modifiable)">
+      <div class="mus" role="group" aria-label="Muscle travaillé">${MUS(day).map(m => `<button type="button" class="ty" data-i="${i}" data-m="${esc(m)}" aria-pressed="${musOf(doc, day, i) === m}">${esc(m)}</button>`).join('')}</div>
       <div class="typ"><p class="meta">${SETS} séries · ${g.lo}–${g.hi} reps · RIR ${g.rir} · repos ${mmss(REST[g.t])}${opt?' · optionnel':''}</p><span role="group" aria-label="Type d'exercice">${['L','I'].map(t => `<button type="button" class="ty" data-i="${i}" data-t="${t}" aria-pressed="${g.t===t}">${t==='L'?'Lourd':'Isolation'}</button>`).join('')}</span></div>
       <p class="last">${last ? 'Dernière fois : <b>'+esc(last)+'</b>' : 'Dernière fois : rien de noté'}</p>
       <p class="prog" data-p="${i}" aria-live="polite">${prog(i)}</p>
       ${rows}
     </section>`;
-  }).join('');
+  };
+  $('list').innerHTML = groups().map(gr => `<h2 class="grp">${esc(gr.n)}</h2>` + gr.ix.map(i => card(p.ex[i], i)).join('')).join('');
   bilan(); drawFin();
 }
 
@@ -310,19 +337,24 @@ function line(pts, key, unit, id){
 }
 function bilan(){
   const c = tot(doc.cur), p = tot(doc.prev), ex = P[day].ex, has = c.v || c.r;
-  let h = `<h2 id="bt">Bilan ${esc(P[day].focus)}</h2><p class="meta">Comparé uniquement à tes séances ${esc(P[day].focus)} : les autres groupes musculaires ne sont pas mélangés.</p>`;
-  h += has ? `<div class="tiles"><div class="tile"><small>Charge totale</small><b>${nf(c.v)} kg</b>${dlt(c.v, p.v)}</div><div class="tile"><small>Répétitions</small><b>${nf(c.r)}</b>${dlt(c.r, p.r)}</div></div>`
-    : '<p class="meta">Remplis tes séries pour voir le bilan comparé à la dernière fois.</p>';
+  const cm = byMus(doc, day, doc.cur), all = getM();
+  let h = '<h2 id="bt">Bilan par muscle</h2><p class="meta">Chaque muscle est comparé à la dernière fois où tu l’as travaillé, toutes séances confondues.</p>';
+  const ms = groups().map(g => g.n);
+  if (has) h += '<div class="tiles">' + ms.map(m => { const x = cm[m] || {v:0, r:0}, l = all.filter(y => y.m === m).at(-1);
+    return `<div class="tile"><small>${esc(m)}</small><b>${nf(x.v)} kg</b>${l ? dlt(x.v, l.v) : ''}<br><span class="meta">${nf(x.r)} reps</span> ${l ? dlt(x.r, l.r) : ''}${l ? `<br><span class="meta">vs ${dd(l.d)} (${esc(P[l.s]?.focus || '')})</span>` : ''}</div>`; }).join('') + '</div>';
+  else h += '<p class="meta">Remplis tes séries pour voir le bilan comparé à la dernière fois.</p>';
   if (has && (p.v || p.r)){
     const rows = ex.map((e, i) => ({n: doc.names?.[i] || e[0], d: (c.e[i]||0) - (p.e[i]||0)})).filter((x, i) => c.e[i] || p.e[i]);
     const m = Math.max(...rows.map(x => Math.abs(x.d)), 1);
     h += '<h3>Charge par exercice vs dernière fois</h3>' + rows.map(x => `<div class="dv"><span>${esc(x.n)}</span><span class="bar">${x.d ? `<i class="${x.d > 0 ? 'up' : 'dn'}" style="width:${Math.abs(x.d) / m * 50}%"></i>` : ''}</span><span>${x.d > 0 ? '↑ +' : x.d < 0 ? '↓ −' : '= '}${nf(Math.abs(x.d))} kg</span></div>`).join('');
   }
-  const pts = [...(doc.hist || []), ...(has ? [{d: today, v: c.v, r: c.r}] : [])];
-  if (pts.length >= 2){
-    h += `<h3>Charge totale par séance (kg)</h3>` + line(pts, 'v', 'kg', 'Charge totale par séance') + `<h3>Répétitions par séance</h3>` + line(pts, 'r', 'reps', 'Répétitions par séance');
-    h += `<details><summary>Voir les chiffres</summary><table><tr><th>Séance</th><th>Charge (kg)</th><th>Reps</th></tr>${pts.map(x => `<tr><td>${dd(x.d)}</td><td>${nf(x.v)}</td><td>${nf(x.r)}</td></tr>`).join('')}</table></details>`;
-  } else h += '<p class="meta">Les courbes de progression apparaîtront à partir de 2 séances.</p>';
+  for (const m of ms){
+    const pts = [...all.filter(y => y.m === m), ...(has && cm[m] && (cm[m].v || cm[m].r) ? [{d: today, s: day, v: cm[m].v, r: cm[m].r}] : [])];
+    h += `<h3>Progression ${esc(m)} : charge par séance (kg)</h3>`;
+    h += pts.length >= 2 ? line(pts, 'v', 'kg', 'Charge ' + m)
+      + `<details><summary>Voir les chiffres</summary><table><tr><th>Date</th><th>Séance</th><th>Charge (kg)</th><th>Reps</th></tr>${pts.map(x => `<tr><td>${dd(x.d)}</td><td>${esc(P[x.s]?.focus || '')}</td><td>${nf(x.v)}</td><td>${nf(x.r)}</td></tr>`).join('')}</table></details>`
+      : '<p class="meta">La courbe apparaîtra à partir de 2 séances pour ce muscle.</p>';
+  }
   $('bil').innerHTML = h;
 }
 $('bil').addEventListener('click', e => { const g = e.target.closest('[data-c]'); if (g) g.closest('.ch').querySelector('.cap').textContent = g.dataset.c; });
@@ -347,6 +379,8 @@ $('list').addEventListener('input', e => {
   save();
 });
 $('list').addEventListener('click', e => {
+  const mu = e.target.closest('[data-m]');
+  if (mu){ doc.mus[mu.dataset.i] = mu.dataset.m; save(); return render(); }
   const ty = e.target.closest('.ty');
   if (ty){ doc.types[ty.dataset.i] = ty.dataset.t; save(); return render(); }
   const b = e.target.closest('.chk'); if (!b) return;
@@ -358,7 +392,7 @@ $('list').addEventListener('click', e => {
 
 $('exp').addEventListener('click', async () => {
   const days = {}; KEYS.forEach(k => { const d = getL(k); if (d) days[k] = d; });
-  const io = $('io'); io.value = JSON.stringify({v:1, days, rec:getR()});
+  const io = $('io'); io.value = JSON.stringify({v:1, days, rec:getR(), mus:getM()});
   try { await navigator.clipboard.writeText(io.value); $('iost').textContent = 'Copié. Colle-le dans Notes pour le garder.'; }
   catch(e){ io.select(); $('iost').textContent = 'Sélectionné : appuie sur Copier.'; }
 });
@@ -367,10 +401,11 @@ $('imp').addEventListener('click', () => {
   try {
     const o = JSON.parse($('io').value), days = o.days || {};
     if (Array.isArray(o.rec)){ const ok = o.rec.filter(r => r && okUrl(urlIn(r.u))).map(r => ({n:String(r.n||'Recette'), u:urlIn(r.u)})); if (ok.length){ putR(ok); drawR(); n += ok.length; } }
+    if (Array.isArray(o.mus)){ putM(o.mus.filter(x => x && KEYS.includes(x.s)).map(x => ({d:String(x.d||''), s:x.s, m:String(x.m||''), v:+x.v||0, r:+x.r||0}))); n++; }
     for (const k of KEYS){
       const d = days[k];
       // Ne garde que les champs attendus : les données collées viennent de l'extérieur
-      if (d && typeof d === 'object' && putL(k, {date:String(d.date||''), t:+d.t||0, cur:d.cur||{}, prev:d.prev||{}, names:d.names||{}, types:d.types||{}, rec:d.rec||{}, hist:(Array.isArray(d.hist) ? d.hist : []).map(x => ({d:String(x?.d||''), v:+x?.v||0, r:+x?.r||0}))})) n++;
+      if (d && typeof d === 'object' && putL(k, {date:String(d.date||''), t:+d.t||0, cur:d.cur||{}, prev:d.prev||{}, names:d.names||{}, types:d.types||{}, mus:d.mus||{}, rec:d.rec||{}, hist:(Array.isArray(d.hist) ? d.hist : []).map(x => ({d:String(x?.d||''), v:+x?.v||0, r:+x?.r||0}))})) n++;
     }
   } catch(e){ $('iost').textContent = 'Texte non reconnu : colle exactement ce qui a été copié.'; return; }
   $('iost').textContent = n ? n + ' élément(s) importé(s).' : 'Rien trouvé dans ce texte.';
@@ -457,7 +492,7 @@ $('fin').addEventListener('click', e => {
   const f = e.target.closest('[data-f]')?.dataset.f; if (!f) return;
   if (f !== 'yes') return drawFin(f === 'ask');
   const had = hasData(doc.cur);
-  if (had){ doc.rec = fold(doc.rec, doc.cur); doc.hist = addH(doc.hist, doc.cur, today); doc.prev = doc.cur; doc.cur = {}; save(); }
+  if (had){ logM(doc, day, doc.cur, today); doc.rec = fold(doc.rec, doc.cur); doc.hist = addH(doc.hist, doc.cur, today); doc.prev = doc.cur; doc.cur = {}; save(); }
   try { localStorage.removeItem('muscu-valide'); } catch(e){}
   $('hst').textContent = had ? '✓ Séance ' + P[day].focus + ' enregistrée. Bravo !' : '';
   pick = day; drawHome(); render(); tab('S'); scrollTo(0, 0);
