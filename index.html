@@ -148,7 +148,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px
   </div>
   <p class="st" id="iost" aria-live="polite"></p>
 </details>
-<p class="st">Version 18</p>
+<p class="st">Version 19</p>
 </div>
 <div id="pgR" class="rec" role="tabpanel" aria-labelledby="tR" hidden>
 <h1>Recettes</h1>
@@ -459,7 +459,7 @@ function drawHome(){
     return `<button type="button" data-k="${k}" aria-pressed="${k === pick}"><b>${esc(P[k].focus)}</b><small>${last ? 'Dernière séance : ' + (last === today ? 'aujourd’hui' : dd(last)) : 'Pas encore notée'}</small></button>`; }).join('');
 }
 $('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ pick = b.dataset.k; drawHome(); } });
-// Minuteur de repos (affichage dans l'app + minuteur iPhone), lancé à chaque série cochée : durée selon le type (Lourd / Isolation)
+// Minuteur de repos affiché dans l'app (sans son), lancé à chaque série cochée : durée selon le type (Lourd / Isolation)
 const REST = {L:150, I:90};
 const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 let restEnd = 0, restIv = 0;
@@ -475,8 +475,6 @@ function runRest(){ $('rest').hidden = false; clearInterval(restIv); restIv = se
 function startRest(i){
   const t = rng(+i).t; restEnd = Date.now() + REST[t] * 1000;
   $('restL').textContent = 'Repos ' + (t === 'L' ? 'lourd' : 'isolation'); runRest();
-  // Une app web ne peut pas notifier écran verrouillé : le raccourci iOS « Repos » lance le vrai minuteur de l'iPhone
-  location.href = 'shortcuts://run-shortcut?name=Repos&input=text&text=' + REST[t];
 }
 $('rest').addEventListener('click', e => {
   const r = e.target.closest('[data-r]')?.dataset.r; if (!r) return;
