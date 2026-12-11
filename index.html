@@ -52,6 +52,12 @@ h1{font:700 34px/1.05 var(--cond);margin:4px 0 2px}
 .typ span{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
 .ty{min-height:36px;padding:0 12px;border:0;background:var(--bg);color:var(--mute);font:600 13px system-ui,sans-serif;cursor:pointer}
 .ty[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.pick{display:grid;gap:10px;margin:16px 0}
+.pick button{text-align:left;min-height:64px;padding:12px 14px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font:inherit;box-shadow:0 1px 3px rgb(0 0 0/.06)}
+.pick b{display:block;font:700 22px/1.1 var(--cond)}
+.pick small{color:var(--mute);font-size:13px}
+.pick [aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
+.go{width:100%;min-height:54px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:700 17px system-ui,sans-serif;cursor:pointer}
 .prog{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;font-size:13px}
 .prog:empty{display:none}
 .pill{padding:3px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
@@ -103,6 +109,12 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px
 </head>
 <body>
 <main>
+<div id="home" hidden>
+<h1>Quelle séance aujourd’hui ?</h1>
+<p class="sub">Choisis ton groupe musculaire, puis valide.</p>
+<div class="pick" id="pick" role="group" aria-label="Séance"></div>
+<button type="button" class="go" id="go">Valider et commencer</button>
+</div>
 <div id="pgS" role="tabpanel" aria-labelledby="tS">
 <h1 id="ttl">Séance</h1>
 <p class="sub" id="sub"></p>
@@ -120,7 +132,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px
   </div>
   <p class="st" id="iost" aria-live="polite"></p>
 </details>
-<p class="st">Version 11</p>
+<p class="st">Version 13</p>
 </div>
 <div id="pgR" class="rec" role="tabpanel" aria-labelledby="tR" hidden>
 <h1>Recettes</h1>
@@ -153,16 +165,16 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px
 <script>
 {
 const P = {
-  mar:{label:'Mardi',focus:'Pecs, triceps',ex:[['Développé couché','6–10','1–2'],['Développé incliné haltères','6–10','1–2'],['Écarté à la poulie, unilatéral','10–15','0–1'],['Croisé poulie basse, unilatéral','10–15','0–1'],['Extension triceps poulie haute, unilatéral','10–15','0–1',1]]},
-  mer:{label:'Mercredi',focus:'Dos, biceps',ex:[['Tractions ou tirage vertical','6–10','1–2'],['Rowing barre','6–10','1–2'],['Rowing haltère, unilatéral','8–12','0–1'],['Tirage vertical poulie, unilatéral','10–15','0–1'],['Curl haltère sur banc incliné, unilatéral','10–15','0–1',1]]},
-  jeu:{label:'Jeudi',focus:'Jambes, mollets',ex:[['Squat ou presse à cuisses','6–10','1–2'],['Soulevé de terre jambes tendues','6–10','1–2'],['Leg extension, unilatéral','10–15','0–1'],['Leg curl, unilatéral','10–15','0–1'],['Mollets debout, unilatéral','10–15','0–1',1]]},
-  ven:{label:'Vendredi',focus:'Épaules, triceps',ex:[['Développé militaire','6–10','1–2'],['Développé haltères assis','8–12','1–2'],['Élévation latérale poulie, unilatéral','12–20','0–1'],['Oiseau poulie, unilatéral','12–15','0–1'],['Extension au-dessus de la tête haltère, unilatéral','10–15','0–1',1]]}
+  mar:{focus:'Pecs, triceps',ex:[['Développé couché','6–10','1–2'],['Développé incliné haltères','6–10','1–2'],['Écarté à la poulie, unilatéral','10–15','0–1'],['Croisé poulie basse, unilatéral','10–15','0–1'],['Extension triceps poulie haute, unilatéral','10–15','0–1',1]]},
+  mer:{focus:'Dos, biceps',ex:[['Tractions ou tirage vertical','6–10','1–2'],['Rowing barre','6–10','1–2'],['Rowing haltère, unilatéral','8–12','0–1'],['Tirage vertical poulie, unilatéral','10–15','0–1'],['Curl haltère sur banc incliné, unilatéral','10–15','0–1',1]]},
+  jeu:{focus:'Jambes, mollets',ex:[['Squat ou presse à cuisses','6–10','1–2'],['Soulevé de terre jambes tendues','6–10','1–2'],['Leg extension, unilatéral','10–15','0–1'],['Leg curl, unilatéral','10–15','0–1'],['Mollets debout, unilatéral','10–15','0–1',1]]},
+  ven:{focus:'Épaules, triceps',ex:[['Développé militaire','6–10','1–2'],['Développé haltères assis','8–12','1–2'],['Élévation latérale poulie, unilatéral','12–20','0–1'],['Oiseau poulie, unilatéral','12–15','0–1'],['Extension au-dessus de la tête haltère, unilatéral','10–15','0–1',1]]}
 };
 const SETS = 4, KEYS = ['mar','mer','jeu','ven'];
 const pad = n => String(n).padStart(2,'0');
 const d0 = new Date(), today = d0.getFullYear()+'-'+pad(d0.getMonth()+1)+'-'+pad(d0.getDate());
-// mar=2 … ven=5 ; samedi à lundi : on montre la prochaine séance (mardi)
-let day = KEYS[d0.getDay()-2] || 'mar';
+// Séances par groupe musculaire (clés internes mar…ven gardées pour les données déjà notées) ; on rouvre la dernière choisie
+let day = (() => { try { return KEYS.find(k => k === localStorage.getItem('muscu-seance')) || 'mar'; } catch(e){ return 'mar'; } })();
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = id => document.getElementById(id);
 let doc = null;
@@ -236,9 +248,9 @@ const summary = (log, i) => {
 function render(){
   const p = P[day];
   doc = roll(getL(day) || {});
-  $('ttl').textContent = p.label + ' : ' + p.focus;
+  $('ttl').textContent = p.focus;
   $('sub').textContent = 'Lourds : 6–10 reps, RIR 1–2 · Isolation : 10–15 reps, RIR 0–1';
-  $('days').innerHTML = KEYS.map(k => `<button type="button" data-k="${k}" aria-pressed="${k===day}">${P[k].label}<small>${P[k].focus.split(',')[0]}</small></button>`).join('');
+  $('days').innerHTML = KEYS.map(k => `<button type="button" data-k="${k}" aria-pressed="${k===day}">${P[k].focus.split(', ')[0]}<small>${P[k].focus.split(', ')[1]}</small></button>`).join('');
   $('list').innerHTML = p.ex.map(([name, reps, rir, opt], i) => {
     const g = rng(i);
     const last = summary(doc.prev, i);
@@ -280,7 +292,7 @@ function line(pts, key, unit, id){
 }
 function bilan(){
   const c = tot(doc.cur), p = tot(doc.prev), ex = P[day].ex, has = c.v || c.r;
-  let h = `<h2 id="bt">Bilan ${esc(P[day].focus)}</h2><p class="meta">Comparé uniquement à tes séances du ${P[day].label.toLowerCase()} : les autres groupes musculaires ne sont pas mélangés.</p>`;
+  let h = `<h2 id="bt">Bilan ${esc(P[day].focus)}</h2><p class="meta">Comparé uniquement à tes séances ${esc(P[day].focus)} : les autres groupes musculaires ne sont pas mélangés.</p>`;
   h += has ? `<div class="tiles"><div class="tile"><small>Charge totale</small><b>${nf(c.v)} kg</b>${dlt(c.v, p.v)}</div><div class="tile"><small>Répétitions</small><b>${nf(c.r)}</b>${dlt(c.r, p.r)}</div></div>`
     : '<p class="meta">Remplis tes séries pour voir le bilan comparé à la dernière fois.</p>';
   if (has && (p.v || p.r)){
@@ -290,7 +302,7 @@ function bilan(){
   }
   const pts = [...(doc.hist || []), ...(has ? [{d: today, v: c.v, r: c.r}] : [])];
   if (pts.length >= 2){
-    h += `<h3>Charge totale par séance du ${P[day].label.toLowerCase()} (kg)</h3>` + line(pts, 'v', 'kg', 'Charge totale par séance') + `<h3>Répétitions par séance du ${P[day].label.toLowerCase()}</h3>` + line(pts, 'r', 'reps', 'Répétitions par séance');
+    h += `<h3>Charge totale par séance (kg)</h3>` + line(pts, 'v', 'kg', 'Charge totale par séance') + `<h3>Répétitions par séance</h3>` + line(pts, 'r', 'reps', 'Répétitions par séance');
     h += `<details><summary>Voir les chiffres</summary><table><tr><th>Séance</th><th>Charge (kg)</th><th>Reps</th></tr>${pts.map(x => `<tr><td>${dd(x.d)}</td><td>${nf(x.v)}</td><td>${nf(x.r)}</td></tr>`).join('')}</table></details>`;
   } else h += '<p class="meta">Les courbes de progression apparaîtront à partir de 2 séances.</p>';
   $('bil').innerHTML = h;
@@ -304,7 +316,7 @@ function save(){
 
 $('days').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.dataset.k === day) return;
-  day = b.dataset.k; $('st').textContent = ''; render(); scrollTo(0, 0);
+  day = b.dataset.k; try { localStorage.setItem('muscu-seance', day); } catch(e){} $('st').textContent = ''; render(); scrollTo(0, 0);
 });
 $('list').addEventListener('input', e => {
   const t = e.target;
@@ -385,13 +397,28 @@ $('idees').innerHTML = [
 ].map(([n, id, g]) => `<li><a href="${esc(viaSc('https://cookidoo.fr/recipes/recipe/fr-FR/' + id))}"><span>${esc(n)}<span class="tag">≈ ${g} g de protéines</span></span></a></li>`).join('');
 
 // Deux pages : Séances / Recettes ; on rouvre la dernière consultée
+// Écran d'accueil : choix de la séance à valider, une fois par jour
+const valid = () => { try { return localStorage.getItem('muscu-valide') === today; } catch(e){ return true; } };
+let pick = day;
+function drawHome(){
+  $('pick').innerHTML = KEYS.map(k => { const d = getL(k) || {}, last = hasData(d.cur) ? d.date : (d.hist?.at(-1)?.d || '');
+    return `<button type="button" data-k="${k}" aria-pressed="${k === pick}"><b>${esc(P[k].focus)}</b><small>${last ? 'Dernière séance : ' + (last === today ? 'aujourd’hui' : dd(last)) : 'Pas encore notée'}</small></button>`; }).join('');
+}
+$('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ pick = b.dataset.k; drawHome(); } });
+$('go').addEventListener('click', () => {
+  day = pick; try { localStorage.setItem('muscu-seance', day); localStorage.setItem('muscu-valide', today); } catch(e){}
+  $('st').textContent = ''; render(); tab('S'); scrollTo(0, 0);
+});
 const tab = t => {
-  for (const k of ['S','R']){ $('pg'+k).hidden = k !== t; $('t'+k).setAttribute('aria-selected', k === t); }
+  const h = t === 'S' && !valid();
+  $('home').hidden = !h; $('pgS').hidden = t !== 'S' || h; $('pgR').hidden = t !== 'R';
+  for (const k of ['S','R']) $('t'+k).setAttribute('aria-selected', k === t);
   try { localStorage.setItem('muscu-onglet', t); } catch(e){}
 };
 $('tS').addEventListener('click', () => { tab('S'); scrollTo(0, 0); });
 $('tR').addEventListener('click', () => { tab('R'); scrollTo(0, 0); });
-try { if (localStorage.getItem('muscu-onglet') === 'R') tab('R'); } catch(e){}
+if (!valid()){ drawHome(); tab('S'); }
+else try { if (localStorage.getItem('muscu-onglet') === 'R') tab('R'); } catch(e){}
 
 render();
 if ('serviceWorker' in navigator){
