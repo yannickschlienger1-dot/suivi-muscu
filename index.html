@@ -79,6 +79,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px
   </div>
   <p class="st" id="iost" aria-live="polite"></p>
 </details>
+<p class="st">Version 3</p>
 </main>
 <script>
 {
@@ -191,7 +192,12 @@ $('pro').innerHTML = ['protéines','poulet','saumon','thon','bœuf','œufs','len
 $('fun').innerHTML = ['burger','pizza','lasagnes','pancakes','brownie','cookies protéinés','mousse au chocolat','crêpes'].map(ck).join('');
 
 render();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator){
+  // Une nouvelle version vient de prendre la main : on recharge une fois pour l'afficher
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); });
+  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+}
 }
 </script>
 </body>
