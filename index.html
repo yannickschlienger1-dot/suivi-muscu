@@ -47,6 +47,11 @@ h1{font:700 34px/1.05 var(--cond);margin:4px 0 2px}
 .bil table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 .bil td,.bil th{padding:4px;border-top:1px solid var(--line);text-align:right}.bil td:first-child,.bil th:first-child{text-align:left}
 .bil details{margin-top:8px;border:0;padding:0}
+.typ{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:2px 0 4px}
+.typ .meta{margin:0}
+.typ span{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.ty{min-height:36px;padding:0 12px;border:0;background:var(--bg);color:var(--mute);font:600 13px system-ui,sans-serif;cursor:pointer}
+.ty[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .prog{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;font-size:13px}
 .prog:empty{display:none}
 .pill{padding:3px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
@@ -115,7 +120,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px
   </div>
   <p class="st" id="iost" aria-live="polite"></p>
 </details>
-<p class="st">Version 10</p>
+<p class="st">Version 11</p>
 </div>
 <div id="pgR" class="rec" role="tabpanel" aria-labelledby="tR" hidden>
 <h1>Recettes</h1>
@@ -186,8 +191,8 @@ const addH = (h, log, date, onlyFirst) => { h = Array.isArray(h) ? h : [];
   if (hasData(log) && (!onlyFirst || !h.length)){ const t = tot(log); h.push({d:date, v:t.v, r:t.r}); } return h; };
 // La séance du jour n'entre dans les records qu'une fois terminée (au changement de date) : une faute de frappe corrigée ne reste pas
 const roll = d => d.date === today
-  ? {date:today, t:d.t||0, cur:d.cur||{}, prev:d.prev||{}, names:d.names||{}, rec:fold(d.rec||{}, d.prev), hist:addH(d.hist, d.prev, '', 1)}
-  : {date:today, t:d.t||0, cur:{}, prev: hasData(d.cur) ? d.cur : (d.prev||{}), names:d.names||{}, rec:fold(fold(d.rec||{}, d.prev), d.cur), hist:addH(addH(d.hist, d.prev, '', 1), d.cur, d.date)};
+  ? {date:today, t:d.t||0, cur:d.cur||{}, prev:d.prev||{}, names:d.names||{}, types:d.types||{}, rec:fold(d.rec||{}, d.prev), hist:addH(d.hist, d.prev, '', 1)}
+  : {date:today, t:d.t||0, cur:{}, prev: hasData(d.cur) ? d.cur : (d.prev||{}), names:d.names||{}, types:d.types||{}, rec:fold(fold(d.rec||{}, d.prev), d.cur), hist:addH(addH(d.hist, d.prev, '', 1), d.cur, d.date)};
 console.assert(roll({date:'2000-01-01', cur:{'0-0':{w:'50'}}}).prev['0-0'].w === '50', 'roll');
 { const r = roll({date:'2000-01-01', prev:{'0-0':{w:'40',r:'8'}}, cur:{'0-0':{w:'60',r:'5'},'0-1':{w:'60',r:'7'},'0-2':{w:'',r:'9'}}}).rec[0];
   console.assert(roll({date:'2000-01-01', prev:{'0-0':{w:'40',r:'8'}}, cur:{'0-0':{w:'50',r:'10'}}}).hist.map(x=>x.v).join() === '320,500', 'hist');
@@ -195,6 +200,15 @@ console.assert(roll({date:'2000-01-01', cur:{'0-0':{w:'50'}}}).prev['0-0'].w ===
 
 const kg = n => String(n).replace('.', ',');
 const fmt = s => s ? `${kg(s.w)} kg × ${s.r || '?'}` : '';
+// Type d'exercice : choisi par l'utilisateur (Lourd / Isolation), sinon déduit du programme
+const TY = {L:{lo:6, hi:10, rir:'1–2'}, I:{lo:10, hi:15, rir:'0–1'}};
+function rng(i){
+  const [, reps, rir] = P[day].ex[i], t = doc.types?.[i];
+  if (TY[t]) return {...TY[t], t};
+  const [lo, hi] = reps.split('–').map(Number); return {lo, hi, rir, t: lo < 10 ? 'L' : 'I'};
+}
+const repMsg = (r, g) => r < g.lo ? 'dn' : r > g.hi ? 'up' : 'ok';
+console.assert(repMsg(5, TY.L) === 'dn' && repMsg(12, TY.L) === 'up' && repMsg(12, TY.I) === 'ok', 'reps');
 function prog(i){
   let {hi, lo} = doc.rec[i] || {};
   const now = sets(doc.cur, i), before = sets(doc.prev, i);
@@ -206,7 +220,12 @@ function prog(i){
         : d < 0 ? `<span class="pill down">↓ ${kg(d)} kg vs dernière fois</span>`
         : '<span class="pill">= même charge que la dernière fois</span>';
   }
-  return cmp + (hi ? `<span class="pill">🏆 Plus lourd : <b>${fmt(hi)}</b></span><span class="pill">Plus léger : <b>${fmt(lo)}</b></span>` : '');
+  const g = rng(i); let rw = '', any = 0;
+  for (let j = 0; j < SETS; j++){ const r = +doc.cur[i+'-'+j]?.r; if (!r) continue; any = 1; const m = repMsg(r, g);
+    if (m === 'dn') rw += `<span class="pill down">Série ${j+1} : ${r} reps, sous ${g.lo} → allège la charge</span>`;
+    if (m === 'up') rw += `<span class="pill up">Série ${j+1} : ${r} reps, au-dessus de ${g.hi} → monte la charge</span>`; }
+  if (any && !rw) rw = `<span class="pill">✓ Reps dans la fourchette ${g.lo}–${g.hi}</span>`;
+  return rw + cmp + (hi ? `<span class="pill">🏆 Plus lourd : <b>${fmt(hi)}</b></span><span class="pill">Plus léger : <b>${fmt(lo)}</b></span>` : '');
 }
 
 const summary = (log, i) => {
@@ -221,6 +240,7 @@ function render(){
   $('sub').textContent = 'Lourds : 6–10 reps, RIR 1–2 · Isolation : 10–15 reps, RIR 0–1';
   $('days').innerHTML = KEYS.map(k => `<button type="button" data-k="${k}" aria-pressed="${k===day}">${P[k].label}<small>${P[k].focus.split(',')[0]}</small></button>`).join('');
   $('list').innerHTML = p.ex.map(([name, reps, rir, opt], i) => {
+    const g = rng(i);
     const last = summary(doc.prev, i);
     const rows = Array.from({length:SETS}, (_, j) => {
       const v = doc.cur[i+'-'+j] || {}, pv = doc.prev?.[i+'-'+j] || {};
@@ -233,7 +253,7 @@ function render(){
     }).join('');
     return `<section class="ex${opt?' opt':''}">
       <input class="nm" data-i="${i}" value="${esc(doc.names?.[i] || name)}" aria-label="Nom de l'exercice (modifiable)">
-      <p class="meta">${SETS} séries · ${reps} reps · RIR ${rir}${opt?' · optionnel':''}</p>
+      <div class="typ"><p class="meta">${SETS} séries · ${g.lo}–${g.hi} reps · RIR ${g.rir}${opt?' · optionnel':''}</p><span role="group" aria-label="Type d'exercice">${['L','I'].map(t => `<button type="button" class="ty" data-i="${i}" data-t="${t}" aria-pressed="${g.t===t}">${t==='L'?'Lourd':'Isolation'}</button>`).join('')}</span></div>
       <p class="last">${last ? 'Dernière fois : <b>'+esc(last)+'</b>' : 'Dernière fois : rien de noté'}</p>
       <p class="prog" data-p="${i}" aria-live="polite">${prog(i)}</p>
       ${rows}
@@ -297,6 +317,8 @@ $('list').addEventListener('input', e => {
   save();
 });
 $('list').addEventListener('click', e => {
+  const ty = e.target.closest('.ty');
+  if (ty){ doc.types[ty.dataset.i] = ty.dataset.t; save(); return render(); }
   const b = e.target.closest('.chk'); if (!b) return;
   const v = doc.cur[b.dataset.k] ||= {};
   v.ok = !v.ok; b.setAttribute('aria-pressed', v.ok); b.closest('.row').classList.toggle('done', v.ok);
@@ -317,7 +339,7 @@ $('imp').addEventListener('click', () => {
     for (const k of KEYS){
       const d = days[k];
       // Ne garde que les champs attendus : les données collées viennent de l'extérieur
-      if (d && typeof d === 'object' && putL(k, {date:String(d.date||''), t:+d.t||0, cur:d.cur||{}, prev:d.prev||{}, names:d.names||{}, rec:d.rec||{}, hist:(Array.isArray(d.hist) ? d.hist : []).map(x => ({d:String(x?.d||''), v:+x?.v||0, r:+x?.r||0}))})) n++;
+      if (d && typeof d === 'object' && putL(k, {date:String(d.date||''), t:+d.t||0, cur:d.cur||{}, prev:d.prev||{}, names:d.names||{}, types:d.types||{}, rec:d.rec||{}, hist:(Array.isArray(d.hist) ? d.hist : []).map(x => ({d:String(x?.d||''), v:+x?.v||0, r:+x?.r||0}))})) n++;
     }
   } catch(e){ $('iost').textContent = 'Texte non reconnu : colle exactement ce qui a été copié.'; return; }
   $('iost').textContent = n ? n + ' élément(s) importé(s).' : 'Rien trouvé dans ce texte.';
