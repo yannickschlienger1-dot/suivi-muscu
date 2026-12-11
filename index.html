@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#121416">
 <style>
 /* Même carnet que la page Claude, en polices système pour marcher sans réseau */
-:root{color-scheme:light dark;--bg:light-dark(#f3f1ec,#121416);--card:light-dark(#fff,#1c1f22);--ink:light-dark(#16181b,#eceae5);--mute:light-dark(#6b6e72,#9a9ea3);--line:light-dark(#dedad2,#2c3034);--acc:#e0332a;--cond:"Avenir Next Condensed","Arial Narrow",system-ui,sans-serif}
+:root{color-scheme:light dark;--bg:light-dark(#f3f1ec,#121416);--card:light-dark(#fff,#1c1f22);--ink:light-dark(#16181b,#eceae5);--mute:light-dark(#6b6e72,#9a9ea3);--line:light-dark(#dedad2,#2c3034);--acc:#e0332a;--up:light-dark(#257de0,#338ced);--dn:light-dark(#ec4647,#eb6263);--cond:"Avenir Next Condensed","Arial Narrow",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif;overflow-x:clip}
 main{max-width:560px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(90px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
@@ -29,6 +29,30 @@ h1{font:700 34px/1.05 var(--cond);margin:4px 0 2px}
 .meta{color:var(--mute);font-size:14px;margin:2px 0 4px}
 .last{font-size:14px;margin:0 0 8px}
 .last b{font-weight:600}
+.bil{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin:4px 0 12px;box-shadow:0 1px 3px rgb(0 0 0/.06)}
+.bil h2{font:700 24px/1.1 var(--cond);margin:0 0 8px}
+.bil h3{font-size:14px;margin:14px 0 6px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--bg)}
+.tile small{color:var(--mute);font-size:13px}
+.tile b{display:block;font:700 26px/1.1 var(--cond)}
+.dl{font-size:13px;font-weight:600}.dl.up{color:var(--up)}.dl.dn{color:var(--dn)}
+.dv{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 64px;gap:8px;align-items:center;font-size:13px;padding:3px 0}
+.dv .bar{position:relative;height:14px;background:linear-gradient(var(--mute),var(--mute)) 50% 0/1px 100% no-repeat}
+.dv i{position:absolute;top:1px;height:12px;border-radius:4px}
+.dv i.up{left:50%;background:var(--up);border-radius:0 4px 4px 0}.dv i.dn{right:50%;background:var(--dn);border-radius:4px 0 0 4px}
+.dv span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.ch svg{display:block;width:100%;height:auto;overflow:visible}
+.ch .cap{font-size:13px;color:var(--mute);min-height:1.3em;margin:2px 0 0}
+.bil table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.bil td,.bil th{padding:4px;border-top:1px solid var(--line);text-align:right}.bil td:first-child,.bil th:first-child{text-align:left}
+.bil details{margin-top:8px;border:0;padding:0}
+.prog{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;font-size:13px}
+.prog:empty{display:none}
+.pill{padding:3px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+.pill b{font-weight:600}
+.pill.up{color:var(--up);border-color:currentColor;font-weight:600}
+.pill.down{color:var(--acc);border-color:currentColor;font-weight:600}
 .row{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 48px;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line)}
 .row .n{font:700 18px var(--cond);color:var(--mute);text-align:center}
 .row label{position:relative;display:block}
@@ -79,6 +103,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px
 <p class="sub" id="sub"></p>
 <div class="days" id="days" role="group" aria-label="Choisir la séance"></div>
 <div id="list"></div>
+<section class="bil" id="bil" aria-labelledby="bt"></section>
 <p class="st" id="st" aria-live="polite"></p>
 <details>
   <summary>Sauvegarde et transfert</summary>
@@ -90,7 +115,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px
   </div>
   <p class="st" id="iost" aria-live="polite"></p>
 </details>
-<p class="st">Version 8</p>
+<p class="st">Version 10</p>
 </div>
 <div id="pgR" class="rec" role="tabpanel" aria-labelledby="tR" hidden>
 <h1>Recettes</h1>
@@ -144,10 +169,45 @@ const putL = (k, d) => { try { localStorage.setItem(LK(k), JSON.stringify(d)); r
 
 const hasData = o => o && Object.values(o).some(v => v && (v.w || v.r || v.ok));
 // Nouvelle date : la séance enregistrée devient « la dernière fois »
+// Records par exercice (charge la plus lourde / la plus basse, avec ses reps)
+const sets = (log, i) => Array.from({length:SETS}, (_, j) => log?.[i+'-'+j]).filter(v => v && +v.w > 0).map(v => ({w:+v.w, r:+v.r||0}));
+const better = (a, b, hi) => !a || (hi ? b.w > a.w : b.w < a.w) || (b.w === a.w && b.r > a.r) ? b : a;
+const fold = (rec, log) => {
+  for (const k in log || {}){ const v = log[k]; if (!(+v?.w > 0)) continue;
+    const s = {w:+v.w, r:+v.r||0}, r = rec[k.split('-')[0]] ||= {}; r.hi = better(r.hi, s, 1); r.lo = better(r.lo, s, 0); }
+  return rec;
+};
+// Totaux d'une séance : charge totale = somme des kg × reps, par exercice et au total
+const tot = log => { const e = {}; let v = 0, r = 0;
+  for (const k in log || {}){ const w = +log[k]?.w || 0, n = +log[k]?.r || 0, i = k.split('-')[0]; e[i] = (e[i]||0) + w*n; v += w*n; r += n; }
+  return {v, r, e}; };
+// Historique : un résumé par séance terminée ; la toute première « dernière fois » sert de point de départ
+const addH = (h, log, date, onlyFirst) => { h = Array.isArray(h) ? h : [];
+  if (hasData(log) && (!onlyFirst || !h.length)){ const t = tot(log); h.push({d:date, v:t.v, r:t.r}); } return h; };
+// La séance du jour n'entre dans les records qu'une fois terminée (au changement de date) : une faute de frappe corrigée ne reste pas
 const roll = d => d.date === today
-  ? {date:today, t:d.t||0, cur:d.cur||{}, prev:d.prev||{}, names:d.names||{}}
-  : {date:today, t:d.t||0, cur:{}, prev: hasData(d.cur) ? d.cur : (d.prev||{}), names:d.names||{}};
+  ? {date:today, t:d.t||0, cur:d.cur||{}, prev:d.prev||{}, names:d.names||{}, rec:fold(d.rec||{}, d.prev), hist:addH(d.hist, d.prev, '', 1)}
+  : {date:today, t:d.t||0, cur:{}, prev: hasData(d.cur) ? d.cur : (d.prev||{}), names:d.names||{}, rec:fold(fold(d.rec||{}, d.prev), d.cur), hist:addH(addH(d.hist, d.prev, '', 1), d.cur, d.date)};
 console.assert(roll({date:'2000-01-01', cur:{'0-0':{w:'50'}}}).prev['0-0'].w === '50', 'roll');
+{ const r = roll({date:'2000-01-01', prev:{'0-0':{w:'40',r:'8'}}, cur:{'0-0':{w:'60',r:'5'},'0-1':{w:'60',r:'7'},'0-2':{w:'',r:'9'}}}).rec[0];
+  console.assert(roll({date:'2000-01-01', prev:{'0-0':{w:'40',r:'8'}}, cur:{'0-0':{w:'50',r:'10'}}}).hist.map(x=>x.v).join() === '320,500', 'hist');
+  console.assert(r.hi.w === 60 && r.hi.r === 7 && r.lo.w === 40 && r.lo.r === 8, 'records'); }
+
+const kg = n => String(n).replace('.', ',');
+const fmt = s => s ? `${kg(s.w)} kg × ${s.r || '?'}` : '';
+function prog(i){
+  let {hi, lo} = doc.rec[i] || {};
+  const now = sets(doc.cur, i), before = sets(doc.prev, i);
+  for (const s of now){ hi = better(hi, s, 1); lo = better(lo, s, 0); }
+  let cmp = '';
+  if (now.length && before.length){
+    const d = Math.round((Math.max(...now.map(s => s.w)) - Math.max(...before.map(s => s.w))) * 100) / 100;
+    cmp = d > 0 ? `<span class="pill up">↑ +${kg(d)} kg vs dernière fois</span>`
+        : d < 0 ? `<span class="pill down">↓ ${kg(d)} kg vs dernière fois</span>`
+        : '<span class="pill">= même charge que la dernière fois</span>';
+  }
+  return cmp + (hi ? `<span class="pill">🏆 Plus lourd : <b>${fmt(hi)}</b></span><span class="pill">Plus léger : <b>${fmt(lo)}</b></span>` : '');
+}
 
 const summary = (log, i) => {
   const s = []; for (let j=0;j<SETS;j++){ const v = log?.[i+'-'+j]; if (v && (v.w||v.r)) s.push(`${v.w||'?'} kg × ${v.r||'?'}`); }
@@ -175,10 +235,47 @@ function render(){
       <input class="nm" data-i="${i}" value="${esc(doc.names?.[i] || name)}" aria-label="Nom de l'exercice (modifiable)">
       <p class="meta">${SETS} séries · ${reps} reps · RIR ${rir}${opt?' · optionnel':''}</p>
       <p class="last">${last ? 'Dernière fois : <b>'+esc(last)+'</b>' : 'Dernière fois : rien de noté'}</p>
+      <p class="prog" data-p="${i}" aria-live="polite">${prog(i)}</p>
       ${rows}
     </section>`;
   }).join('');
+  bilan();
 }
+
+const nf = n => Math.round(n).toLocaleString('fr-FR');
+const dlt = (a, b) => { if (!b) return ''; const p = Math.round((a - b) / b * 100);
+  return p > 0 ? `<span class="dl up">↑ +${p} %</span>` : p < 0 ? `<span class="dl dn">↓ ${p} %</span>` : '<span class="dl">= pareil</span>'; };
+const dd = d => d ? d.slice(8,10) + '/' + d.slice(5,7) : 'avant';
+// Courbe d'une mesure par séance (une seule série, un seul axe) ; toucher un point affiche sa valeur
+function line(pts, key, unit, id){
+  const W = 320, H = 110, px = 14, py = 16, vs = pts.map(p => p[key]), lo = Math.min(...vs), hi = Math.max(...vs), sp = hi - lo || 1;
+  const xy = pts.map((p, k) => [px + k * (W - 2*px) / (pts.length - 1), H - py - (p[key] - lo) / sp * (H - 2*py)]);
+  const last = xy[xy.length - 1];
+  return `<div class="ch"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(id)} : de ${nf(vs[0])} à ${nf(vs[vs.length-1])} ${unit}">
+    <line x1="${px}" x2="${W-px}" y1="${H-py+6}" y2="${H-py+6}" stroke="var(--line)"/>
+    <polyline points="${xy.map(q => q.join(',')).join(' ')}" fill="none" stroke="var(--up)" stroke-width="2" stroke-linejoin="round"/>
+    ${xy.map((q, k) => `<g data-c="${esc(dd(pts[k].d) + ' : ' + nf(vs[k]) + ' ' + unit)}"><circle cx="${q[0]}" cy="${q[1]}" r="14" fill="transparent"/><circle cx="${q[0]}" cy="${q[1]}" r="4" fill="var(--up)" stroke="var(--card)" stroke-width="2"/></g>`).join('')}
+    <text x="${last[0]}" y="${last[1] - 9}" text-anchor="end" font-size="12" font-weight="600" fill="var(--ink)">${nf(vs[vs.length-1])}</text>
+  </svg><p class="cap">Touche un point pour voir sa valeur</p></div>`;
+}
+function bilan(){
+  const c = tot(doc.cur), p = tot(doc.prev), ex = P[day].ex, has = c.v || c.r;
+  let h = `<h2 id="bt">Bilan ${esc(P[day].focus)}</h2><p class="meta">Comparé uniquement à tes séances du ${P[day].label.toLowerCase()} : les autres groupes musculaires ne sont pas mélangés.</p>`;
+  h += has ? `<div class="tiles"><div class="tile"><small>Charge totale</small><b>${nf(c.v)} kg</b>${dlt(c.v, p.v)}</div><div class="tile"><small>Répétitions</small><b>${nf(c.r)}</b>${dlt(c.r, p.r)}</div></div>`
+    : '<p class="meta">Remplis tes séries pour voir le bilan comparé à la dernière fois.</p>';
+  if (has && (p.v || p.r)){
+    const rows = ex.map((e, i) => ({n: doc.names?.[i] || e[0], d: (c.e[i]||0) - (p.e[i]||0)})).filter((x, i) => c.e[i] || p.e[i]);
+    const m = Math.max(...rows.map(x => Math.abs(x.d)), 1);
+    h += '<h3>Charge par exercice vs dernière fois</h3>' + rows.map(x => `<div class="dv"><span>${esc(x.n)}</span><span class="bar">${x.d ? `<i class="${x.d > 0 ? 'up' : 'dn'}" style="width:${Math.abs(x.d) / m * 50}%"></i>` : ''}</span><span>${x.d > 0 ? '↑ +' : x.d < 0 ? '↓ −' : '= '}${nf(Math.abs(x.d))} kg</span></div>`).join('');
+  }
+  const pts = [...(doc.hist || []), ...(has ? [{d: today, v: c.v, r: c.r}] : [])];
+  if (pts.length >= 2){
+    h += `<h3>Charge totale par séance du ${P[day].label.toLowerCase()} (kg)</h3>` + line(pts, 'v', 'kg', 'Charge totale par séance') + `<h3>Répétitions par séance du ${P[day].label.toLowerCase()}</h3>` + line(pts, 'r', 'reps', 'Répétitions par séance');
+    h += `<details><summary>Voir les chiffres</summary><table><tr><th>Séance</th><th>Charge (kg)</th><th>Reps</th></tr>${pts.map(x => `<tr><td>${dd(x.d)}</td><td>${nf(x.v)}</td><td>${nf(x.r)}</td></tr>`).join('')}</table></details>`;
+  } else h += '<p class="meta">Les courbes de progression apparaîtront à partir de 2 séances.</p>';
+  $('bil').innerHTML = h;
+}
+$('bil').addEventListener('click', e => { const g = e.target.closest('[data-c]'); if (g) g.closest('.ch').querySelector('.cap').textContent = g.dataset.c; });
 
 function save(){
   doc.t = Date.now();
@@ -196,6 +293,7 @@ $('list').addEventListener('input', e => {
   const v = doc.cur[t.dataset.k] ||= {};
   v[t.dataset.f] = t.value.replace(',', '.').replace(/[^\d.]/g, '');
   if (t.value !== v[t.dataset.f]) t.value = v[t.dataset.f];
+  const i = t.dataset.k.split('-')[0]; document.querySelector(`[data-p="${i}"]`).innerHTML = prog(i); bilan();
   save();
 });
 $('list').addEventListener('click', e => {
@@ -219,7 +317,7 @@ $('imp').addEventListener('click', () => {
     for (const k of KEYS){
       const d = days[k];
       // Ne garde que les champs attendus : les données collées viennent de l'extérieur
-      if (d && typeof d === 'object' && putL(k, {date:String(d.date||''), t:+d.t||0, cur:d.cur||{}, prev:d.prev||{}, names:d.names||{}})) n++;
+      if (d && typeof d === 'object' && putL(k, {date:String(d.date||''), t:+d.t||0, cur:d.cur||{}, prev:d.prev||{}, names:d.names||{}, rec:d.rec||{}, hist:(Array.isArray(d.hist) ? d.hist : []).map(x => ({d:String(x?.d||''), v:+x?.v||0, r:+x?.r||0}))})) n++;
     }
   } catch(e){ $('iost').textContent = 'Texte non reconnu : colle exactement ce qui a été copié.'; return; }
   $('iost').textContent = n ? n + ' élément(s) importé(s).' : 'Rien trouvé dans ce texte.';
