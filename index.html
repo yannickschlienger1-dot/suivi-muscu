@@ -15,7 +15,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#f3f1ec,#121416);--card:light-dark(#fff,#1c1f22);--ink:light-dark(#16181b,#eceae5);--mute:light-dark(#6b6e72,#9a9ea3);--line:light-dark(#dedad2,#2c3034);--acc:#e0332a;--cond:"Avenir Next Condensed","Arial Narrow",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif;overflow-x:clip}
-main{max-width:560px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+main{max-width:560px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(90px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
 h1{font:700 34px/1.05 var(--cond);margin:4px 0 2px}
 .sub{color:var(--mute);margin:0 0 14px;font-size:15px}
 .days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:16px}
@@ -40,15 +40,26 @@ h1{font:700 34px/1.05 var(--cond);margin:4px 0 2px}
 .row.done input{opacity:.6}
 input:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .st{font-size:13px;color:var(--mute);text-align:center;margin-top:8px;min-height:1.2em}
-.rec{margin-top:24px;border-top:1px solid var(--line);padding-top:12px}
-.rec h2{font:700 26px/1.1 var(--cond);margin:0 0 4px}
-.rec h3{font-size:15px;margin:14px 0 6px}
+.ex,.days button{box-shadow:0 1px 3px rgb(0 0 0/.06)}
+.ex{border-radius:16px}
+.rec h2{font:700 24px/1.1 var(--cond);margin:22px 0 4px}
+.goal{background:linear-gradient(135deg,var(--acc),#b8231c);color:#fff;border-radius:18px;padding:16px 18px;margin:10px 0 6px;box-shadow:0 4px 14px rgb(224 51 42/.25)}
+.goal b{display:block;font:700 34px/1.05 var(--cond)}
+.goal p{margin:6px 0 0;font-size:14px;opacity:.92}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-weight:500}
-.mine{list-style:none;margin:0 0 8px;padding:0}
+.mine{list-style:none;margin:6px 0 8px;padding:0}
 .mine li{display:flex;gap:8px;align-items:center;margin-bottom:8px}
-.mine a{flex:1;display:flex;align-items:center;min-height:48px;padding:0 14px;border-radius:12px;background:var(--acc);color:#fff;text-decoration:none;font-weight:600}
+.mine a{flex:1;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:56px;padding:10px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);color:var(--ink);text-decoration:none;font-weight:600;box-shadow:0 1px 3px rgb(0 0 0/.06)}
+.mine a::after{content:"›";color:var(--mute);font-size:24px;line-height:1}
+.tag{display:block;width:fit-content;margin-top:4px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;color:var(--acc);background:color-mix(in srgb,var(--acc) 13%,transparent)}
 .mine button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--mute);font-size:20px;cursor:pointer}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:6px}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr;padding:0 max(14px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(14px,env(safe-area-inset-left));background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+.tabs button{min-height:58px;border:0;background:none;color:var(--mute);font:600 13px system-ui,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tabs button span{font-size:22px;line-height:1;filter:grayscale(1);opacity:.7}
+.tabs button[aria-selected=true]{color:var(--acc)}
+.tabs button[aria-selected=true] span{filter:none;opacity:1}
 .add{display:grid;gap:8px}
 .add input{min-height:44px;font:16px system-ui,sans-serif;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 .add button{min-height:44px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font:600 15px system-ui,sans-serif;cursor:pointer}
@@ -63,32 +74,12 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px
 </head>
 <body>
 <main>
+<div id="pgS" role="tabpanel" aria-labelledby="tS">
 <h1 id="ttl">Séance</h1>
 <p class="sub" id="sub"></p>
 <div class="days" id="days" role="group" aria-label="Choisir la séance"></div>
 <div id="list"></div>
 <p class="st" id="st" aria-live="polite"></p>
-<section class="rec" aria-labelledby="rt">
-  <h2 id="rt">Recettes Cookidoo</h2>
-  <p class="meta"><b>Ton repère : environ 110 à 140 g de protéines par jour</b>, réparties sur les repas (1,6 à 2 g par kg). Un repas des idées ci-dessous en apporte 30 à 60 g : complète avec skyr, fromage blanc, œufs ou thon.</p>
-  <h3>Mes recettes</h3>
-  <p class="meta">Dans l'app Cookidoo, ouvre une recette, touche Partager puis Copier, et colle le lien ici. Une seule fois avant : dans l'app Raccourcis, crée un raccourci nommé exactement <b>Cookidoo</b> avec l'action « Ouvrir les URL » appliquée à « Entrée du raccourci ».</p>
-  <ul class="mine" id="mine"></ul>
-  <form class="add" id="add">
-    <input id="rn" placeholder="Nom (ex. Poulet tikka)" aria-label="Nom de la recette">
-    <input id="ru" placeholder="Lien Cookidoo copié" aria-label="Lien de la recette" inputmode="url" autocomplete="off">
-    <button type="submit">Ajouter</button>
-  </form>
-  <p class="st" id="rst" aria-live="polite"></p>
-  <h3>Idées selon tes goûts</h3>
-  <p class="meta">Choisies d'après tes recettes déjà cuisinées (gratins, crème, chorizo, viande hachée), en privilégiant les protéines.</p>
-  <ul class="mine" id="idees"></ul>
-  <h3>Chercher des idées (s'ouvre dans Safari)</h3>
-  <p class="meta">Riches en protéines</p>
-  <div class="chips" id="pro"></div>
-  <p class="meta">Pour se faire plaisir</p>
-  <div class="chips" id="fun"></div>
-</section>
 <details>
   <summary>Sauvegarde et transfert</summary>
   <p class="meta">Tes séances sont enregistrées sur ce téléphone. Copie-les de temps en temps (dans Notes par exemple) pour ne rien perdre. Pour récupérer l'historique de la page Claude : colle ici ce que son bouton « Copier mes données » a copié, puis Importer.</p>
@@ -99,8 +90,36 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px
   </div>
   <p class="st" id="iost" aria-live="polite"></p>
 </details>
-<p class="st">Version 7</p>
+<p class="st">Version 8</p>
+</div>
+<div id="pgR" class="rec" role="tabpanel" aria-labelledby="tR" hidden>
+<h1>Recettes</h1>
+<div class="goal"><span>Ton repère protéines</span><b>110 à 140 g / jour</b><p>Un repas des idées ci-dessous en apporte 30 à 60 g : complète avec skyr, fromage blanc, œufs ou thon.</p></div>
+<h2>Idées selon tes goûts</h2>
+<p class="meta">D’après tes recettes déjà cuisinées (gratins, crème, chorizo, viande hachée). Protéines estimées pour 1 repas (1/3 d’une recette pour 4).</p>
+<ul class="mine" id="idees"></ul>
+<h2>Mes recettes</h2>
+<ul class="mine" id="mine"></ul>
+<div class="box">
+  <p class="meta" style="margin-top:0">Dans l’app Cookidoo : ouvre une recette, Partager, Copier, puis colle le lien ici.</p>
+  <form class="add" id="add">
+    <input id="rn" placeholder="Nom (ex. Poulet tikka)" aria-label="Nom de la recette">
+    <input id="ru" placeholder="Lien Cookidoo copié" aria-label="Lien de la recette" inputmode="url" autocomplete="off">
+    <button type="submit">Ajouter</button>
+  </form>
+  <p class="st" id="rst" aria-live="polite"></p>
+</div>
+<h2>Chercher des idées</h2>
+<p class="meta">Riches en protéines (s’ouvre dans Safari)</p>
+<div class="chips" id="pro"></div>
+<p class="meta">Pour se faire plaisir</p>
+<div class="chips" id="fun"></div>
+</div>
 </main>
+<nav class="tabs" role="tablist" aria-label="Pages">
+  <button type="button" role="tab" id="tS" aria-controls="pgS" aria-selected="true"><span aria-hidden="true">🏋️</span>Séances</button>
+  <button type="button" role="tab" id="tR" aria-controls="pgR" aria-selected="false"><span aria-hidden="true">🍽️</span>Recettes</button>
+</nav>
 <script>
 {
 const P = {
@@ -236,14 +255,23 @@ $('mine').addEventListener('click', e => {
   const a = getR(); a.splice(+b.dataset.i, 1); putR(a); drawR();
 });
 drawR();
-// Suggestions fixes tirées de l'historique Cookidoo du 11/12/2026
+// Suggestions fixes tirées de l'historique Cookidoo du 11/12/2026 (protéines estimées par repas)
 $('idees').innerHTML = [
-  ['Blancs de poulet sauce chorizo','r366324'], ['Gratin de pommes de terre et filet de dinde','r145178'],
-  ['Aiguillettes de dinde à la crème, champignons et spaetzle','r696493'], ['Enchiladas au bœuf haché, haricots rouges et cheddar','r808462'],
-  ['Poulet à la moutarde et pommes vapeur','r556979'], ['Poulet aux poivrons façon risotto','r127705'],
-  ['Hachis parmentier à la carotte','r221891'], ['Boulettes de viande à la sauce tomate','r54186'],
-  ['Saumon et pommes de terre sauce aux champignons','r54174'], ['Curry de dinde à l’indienne et céleri-rave','r698960']
-].map(([n, id]) => `<li><a href="${esc(viaSc('https://cookidoo.fr/recipes/recipe/fr-FR/' + id))}">${esc(n)}</a></li>`).join('');
+  ['Blancs de poulet sauce chorizo','r366324',60], ['Aiguillettes de dinde à la crème, champignons et spaetzle','r696493',54],
+  ['Enchiladas au bœuf haché, haricots rouges et cheddar','r808462',53], ['Poulet aux poivrons façon risotto','r127705',45],
+  ['Saumon et pommes de terre sauce aux champignons','r54174',41], ['Poulet à la moutarde et pommes vapeur','r556979',40],
+  ['Curry de dinde à l’indienne et céleri-rave','r698960',40], ['Gratin de pommes de terre et filet de dinde','r145178',35],
+  ['Boulettes de viande à la sauce tomate','r54186',35], ['Hachis parmentier à la carotte','r221891',30]
+].map(([n, id, g]) => `<li><a href="${esc(viaSc('https://cookidoo.fr/recipes/recipe/fr-FR/' + id))}"><span>${esc(n)}<span class="tag">≈ ${g} g de protéines</span></span></a></li>`).join('');
+
+// Deux pages : Séances / Recettes ; on rouvre la dernière consultée
+const tab = t => {
+  for (const k of ['S','R']){ $('pg'+k).hidden = k !== t; $('t'+k).setAttribute('aria-selected', k === t); }
+  try { localStorage.setItem('muscu-onglet', t); } catch(e){}
+};
+$('tS').addEventListener('click', () => { tab('S'); scrollTo(0, 0); });
+$('tR').addEventListener('click', () => { tab('R'); scrollTo(0, 0); });
+try { if (localStorage.getItem('muscu-onglet') === 'R') tab('R'); } catch(e){}
 
 render();
 if ('serviceWorker' in navigator){
