@@ -80,6 +80,9 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px
     <button type="submit">Ajouter</button>
   </form>
   <p class="st" id="rst" aria-live="polite"></p>
+  <h3>Idées selon tes goûts</h3>
+  <p class="meta">Choisies d'après tes recettes déjà cuisinées (gratins, crème, chorizo, viande hachée), en privilégiant les protéines.</p>
+  <ul class="mine" id="idees"></ul>
   <h3>Chercher des idées (s'ouvre dans Safari)</h3>
   <p class="meta">Riches en protéines</p>
   <div class="chips" id="pro"></div>
@@ -96,7 +99,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px
   </div>
   <p class="st" id="iost" aria-live="polite"></p>
 </details>
-<p class="st">Version 5</p>
+<p class="st">Version 6</p>
 </main>
 <script>
 {
@@ -233,6 +236,14 @@ $('mine').addEventListener('click', e => {
   const a = getR(); a.splice(+b.dataset.i, 1); putR(a); drawR();
 });
 drawR();
+// Suggestions fixes tirées de l'historique Cookidoo du 11/12/2026
+$('idees').innerHTML = [
+  ['Blancs de poulet sauce chorizo','r366324'], ['Gratin de pommes de terre et filet de dinde','r145178'],
+  ['Aiguillettes de dinde à la crème, champignons et spaetzle','r696493'], ['Enchiladas au bœuf haché, haricots rouges et cheddar','r808462'],
+  ['Poulet à la moutarde et pommes vapeur','r556979'], ['Poulet aux poivrons façon risotto','r127705'],
+  ['Hachis parmentier à la carotte','r221891'], ['Boulettes de viande à la sauce tomate','r54186'],
+  ['Saumon et pommes de terre sauce aux champignons','r54174'], ['Curry de dinde à l’indienne et céleri-rave','r698960']
+].map(([n, id]) => `<li><a href="${esc(viaSc('https://cookidoo.fr/recipes/recipe/fr-FR/' + id))}">${esc(n)}</a></li>`).join('');
 
 render();
 if ('serviceWorker' in navigator){
