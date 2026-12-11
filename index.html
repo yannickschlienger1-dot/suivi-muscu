@@ -45,6 +45,13 @@ input:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px soli
 .rec h3{font-size:15px;margin:14px 0 6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-weight:500}
+.mine{list-style:none;margin:0 0 8px;padding:0}
+.mine li{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.mine a{flex:1;display:flex;align-items:center;min-height:48px;padding:0 14px;border-radius:12px;background:var(--acc);color:#fff;text-decoration:none;font-weight:600}
+.mine button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--mute);font-size:20px;cursor:pointer}
+.add{display:grid;gap:8px}
+.add input{min-height:44px;font:16px system-ui,sans-serif;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.add button{min-height:44px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font:600 15px system-ui,sans-serif;cursor:pointer}
 .chips a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 details{margin-top:24px;border-top:1px solid var(--line);padding-top:12px}
 summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
@@ -64,9 +71,19 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px
 <section class="rec" aria-labelledby="rt">
   <h2 id="rt">Recettes Cookidoo</h2>
   <p class="meta">Repère prise de muscle : environ 1,6 à 2 g de protéines par kg de poids de corps par jour, réparties sur les repas.</p>
-  <h3>Riches en protéines</h3>
+  <h3>Mes recettes</h3>
+  <p class="meta">Dans l'app Cookidoo, ouvre une recette, touche Partager puis Copier, et colle le lien ici. Elle s'ouvrira ensuite directement dans l'app Cookidoo.</p>
+  <ul class="mine" id="mine"></ul>
+  <form class="add" id="add">
+    <input id="rn" placeholder="Nom (ex. Poulet tikka)" aria-label="Nom de la recette">
+    <input id="ru" placeholder="Lien Cookidoo copié" aria-label="Lien de la recette" inputmode="url" autocomplete="off">
+    <button type="submit">Ajouter</button>
+  </form>
+  <p class="st" id="rst" aria-live="polite"></p>
+  <h3>Chercher des idées (s'ouvre dans Safari)</h3>
+  <p class="meta">Riches en protéines</p>
   <div class="chips" id="pro"></div>
-  <h3>Pour se faire plaisir</h3>
+  <p class="meta">Pour se faire plaisir</p>
   <div class="chips" id="fun"></div>
 </section>
 <details>
@@ -79,7 +96,7 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px
   </div>
   <p class="st" id="iost" aria-live="polite"></p>
 </details>
-<p class="st">Version 3</p>
+<p class="st">Version 4</p>
 </main>
 <script>
 {
@@ -168,21 +185,22 @@ $('list').addEventListener('click', e => {
 
 $('exp').addEventListener('click', async () => {
   const days = {}; KEYS.forEach(k => { const d = getL(k); if (d) days[k] = d; });
-  const io = $('io'); io.value = JSON.stringify({v:1, days});
+  const io = $('io'); io.value = JSON.stringify({v:1, days, rec:getR()});
   try { await navigator.clipboard.writeText(io.value); $('iost').textContent = 'Copié. Colle-le dans Notes pour le garder.'; }
   catch(e){ io.select(); $('iost').textContent = 'Sélectionné : appuie sur Copier.'; }
 });
 $('imp').addEventListener('click', () => {
   let n = 0;
   try {
-    const days = JSON.parse($('io').value).days || {};
+    const o = JSON.parse($('io').value), days = o.days || {};
+    if (Array.isArray(o.rec)){ const ok = o.rec.filter(r => r && okUrl(urlIn(r.u))).map(r => ({n:String(r.n||'Recette'), u:urlIn(r.u)})); if (ok.length){ putR(ok); drawR(); n += ok.length; } }
     for (const k of KEYS){
       const d = days[k];
       // Ne garde que les champs attendus : les données collées viennent de l'extérieur
       if (d && typeof d === 'object' && putL(k, {date:String(d.date||''), t:+d.t||0, cur:d.cur||{}, prev:d.prev||{}, names:d.names||{}})) n++;
     }
   } catch(e){ $('iost').textContent = 'Texte non reconnu : colle exactement ce qui a été copié.'; return; }
-  $('iost').textContent = n ? n + ' séance(s) importée(s).' : 'Aucune séance trouvée dans ce texte.';
+  $('iost').textContent = n ? n + ' élément(s) importé(s).' : 'Rien trouvé dans ce texte.';
   render();
 });
 
@@ -190,6 +208,29 @@ $('imp').addEventListener('click', () => {
 const ck = q => `<a href="https://cookidoo.fr/search/fr-FR?query=${encodeURIComponent(q)}" target="_blank" rel="noopener">${esc(q)}</a>`;
 $('pro').innerHTML = ['protéines','poulet','saumon','thon','bœuf','œufs','lentilles','pois chiches','skyr','fromage blanc'].map(ck).join('');
 $('fun').innerHTML = ['burger','pizza','lasagnes','pancakes','brownie','cookies protéinés','mousse au chocolat','crêpes'].map(ck).join('');
+
+// Recettes favorites : un lien de recette précise ouvre l'app Cookidoo (pas une recherche)
+const getR = () => { try { return JSON.parse(localStorage.getItem('muscu-recettes')) || []; } catch(e){ return []; } };
+const putR = a => { try { localStorage.setItem('muscu-recettes', JSON.stringify(a)); } catch(e){} };
+const okUrl = u => { try { const x = new URL(u); return x.protocol === 'https:' && /(^|\.)cookidoo\.(fr|de|es|it|ch|at|be|pt|pl|nl|co\.uk|com|com\.au|international)$/i.test(x.hostname); } catch(e){ return false; } };
+const urlIn = s => (String(s).match(/https:\/\/\S+/) || [''])[0];
+console.assert(urlIn('Regarde : https://cookidoo.fr/recipes/recipe/fr-FR/r1 !') === 'https://cookidoo.fr/recipes/recipe/fr-FR/r1' && !okUrl('https://evil.com/cookidoo.fr/'), 'url');
+function drawR(){
+  $('mine').innerHTML = getR().map((r, i) => `<li><a href="${esc(r.u)}">${esc(r.n)}</a><button type="button" data-i="${i}" aria-label="Retirer ${esc(r.n)}">×</button></li>`).join('');
+}
+$('add').addEventListener('submit', e => {
+  e.preventDefault();
+  const u = urlIn($('ru').value), n = $('rn').value.trim() || 'Recette';
+  if (!okUrl(u)){ $('rst').textContent = 'Colle un lien Cookidoo (copié depuis Partager dans l’app).'; return; }
+  putR([...getR(), {n, u}]); $('rn').value = $('ru').value = '';
+  $('rst').textContent = /\/(recipes\/recipe|created-recipes|customer-recipes)\//.test(u) ? 'Ajoutée.' : 'Ajoutée, mais ce lien ne pointe pas vers une recette : il s’ouvrira sans doute dans Safari.';
+  drawR();
+});
+$('mine').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const a = getR(); a.splice(+b.dataset.i, 1); putR(a); drawR();
+});
+drawR();
 
 render();
 if ('serviceWorker' in navigator){
