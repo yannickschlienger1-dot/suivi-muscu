@@ -40,6 +40,12 @@ h1{font:700 34px/1.05 var(--cond);margin:4px 0 2px}
 .row.done input{opacity:.6}
 input:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .st{font-size:13px;color:var(--mute);text-align:center;margin-top:8px;min-height:1.2em}
+.rec{margin-top:24px;border-top:1px solid var(--line);padding-top:12px}
+.rec h2{font:700 26px/1.1 var(--cond);margin:0 0 4px}
+.rec h3{font-size:15px;margin:14px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-weight:500}
+.chips a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 details{margin-top:24px;border-top:1px solid var(--line);padding-top:12px}
 summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:8px}
@@ -55,6 +61,14 @@ textarea{width:100%;min-height:120px;font:14px ui-monospace,monospace;border:1px
 <div class="days" id="days" role="group" aria-label="Choisir la séance"></div>
 <div id="list"></div>
 <p class="st" id="st" aria-live="polite"></p>
+<section class="rec" aria-labelledby="rt">
+  <h2 id="rt">Recettes Cookidoo</h2>
+  <p class="meta">Repère prise de muscle : environ 1,6 à 2 g de protéines par kg de poids de corps par jour, réparties sur les repas.</p>
+  <h3>Riches en protéines</h3>
+  <div class="chips" id="pro"></div>
+  <h3>Pour se faire plaisir</h3>
+  <div class="chips" id="fun"></div>
+</section>
 <details>
   <summary>Sauvegarde et transfert</summary>
   <p class="meta">Tes séances sont enregistrées sur ce téléphone. Copie-les de temps en temps (dans Notes par exemple) pour ne rien perdre. Pour récupérer l'historique de la page Claude : colle ici ce que son bouton « Copier mes données » a copié, puis Importer.</p>
@@ -170,6 +184,11 @@ $('imp').addEventListener('click', () => {
   $('iost').textContent = n ? n + ' séance(s) importée(s).' : 'Aucune séance trouvée dans ce texte.';
   render();
 });
+
+// Liens vers la recherche Cookidoo (s'ouvre dans l'app Cookidoo si installée, sinon Safari)
+const ck = q => `<a href="https://cookidoo.fr/search/fr-FR?query=${encodeURIComponent(q)}" target="_blank" rel="noopener">${esc(q)}</a>`;
+$('pro').innerHTML = ['protéines','poulet','saumon','thon','bœuf','œufs','lentilles','pois chiches','skyr','fromage blanc'].map(ck).join('');
+$('fun').innerHTML = ['burger','pizza','lasagnes','pancakes','brownie','cookies protéinés','mousse au chocolat','crêpes'].map(ck).join('');
 
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
